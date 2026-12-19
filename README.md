@@ -26,6 +26,10 @@ The repository uses GitHub Actions to:
 
 ## Docker Compose
 
+For the initial Kubernetes and Argo CD setup for Django and PostgreSQL, see
+[k8s/README.md](k8s/README.md). It starts with internal services and persistent
+storage; public routing and production data migration are separate steps.
+
 The project uses separate Compose files per environment:
 
 - `docker-compose.dev.yml`: local development stack with a locally built image, PostgreSQL, and Django's development server.
