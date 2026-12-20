@@ -1,0 +1,14 @@
+# Review copy for nginx-proxy/nginx/preview.conf on the VPS.
+# Install this HTTP-only block before requesting the preview certificate.
+server {
+    listen 80;
+    server_name preview.paulobenatto.dev.br;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 503 "Preview is not enabled yet.\n";
+    }
+}
