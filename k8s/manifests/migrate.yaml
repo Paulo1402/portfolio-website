@@ -23,7 +23,7 @@ spec:
       containers:
         - name: migrate
           # Match the Deployment and its collectstatic init container image.
-          image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
+          image: ghcr.io/paulo1402/portfolio-website@sha256:f2908e63f7f5a44ab65f573c6978d943b7bc70d20cfd0c3961cac6b871731184
           command: [python, manage.py, migrate, --noinput]
           envFrom:
             - configMapRef:

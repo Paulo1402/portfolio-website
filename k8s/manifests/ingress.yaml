@@ -1,6 +1,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
+  # Reuse the existing Ingress so the cutover replaces its rules in place.
   name: portfolio-preview
   namespace: portfolio
   annotations:
@@ -8,9 +9,19 @@ metadata:
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:
   ingressClassName: traefik
-  # Public TLS terminates at the existing VPS Nginx, not inside this Ingress.
+  # Public TLS terminates at the existing VPS Nginx.
   rules:
-    - host: preview.paulobenatto.dev.br
+    - host: paulobenatto.dev.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: django
+                port:
+                  name: http
+    - host: www.paulobenatto.dev.br
       http:
         paths:
           - path: /
