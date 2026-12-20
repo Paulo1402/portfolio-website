@@ -33,7 +33,7 @@ Recheck these addresses if Docker networking is recreated.
 | --- | --- | --- |
 | App host rule and Django settings | This repository | `../manifests/ingress.yaml`, `../manifests/configmap.yaml` |
 | Static/media web server and Pod | This repository | `../manifests/web-configmap.yaml`, `../manifests/django.yaml` |
-| Shared Traefik settings | `k8s-infra` / existing K3s configuration | `traefik-helmchartconfig.yaml.example` |
+| Shared Traefik settings | `k8s-infra` / `traefik-config` Argo Application | `traefik-helmchartconfig.yaml.example` |
 | Public preview virtual host and certificate | `nginx-proxy` / VPS | `nginx-bootstrap.conf.example`, `nginx-preview.conf.example` |
 
 Files ending in `.example` are review copies, outside the directory Argo CD
@@ -55,12 +55,20 @@ trusted Docker proxy network; otherwise it replaces the scheme with HTTP and
 Django redirects back to the same HTTPS URL repeatedly. The sidecar preserves
 Traefik's scheme and Django already trusts that header in production.
 
-The shared example adds `ports.web.forwardedHeaders.trustedIPs` for the observed
-Docker subnet and sets `service.spec.externalTrafficPolicy: Local` to preserve
-Nginx's source IP across the NodePort. Every container on that subnet becomes
-part of this proxy trust boundary. Do not set `forwardedHeaders.insecure=true`
-or trust the whole Internet. Verify the actual peer address during rollout;
-do not broaden trust to the cluster subnet to compensate for unexpected NAT.
+The shared example sets `service.spec.externalTrafficPolicy: Local` to avoid
+kube-proxy source NAT. Docker bridge masquerading still rewrites Nginx's
+connection: a live SYN capture observed source `10.42.0.1` at Traefik rather
+than the container's `172.19.0.3`. The trust list therefore includes both the
+Docker proxy subnet and the observed `10.42.0.1/32` address. Do not trust the
+entire Pod subnet or enable `forwardedHeaders.insecure=true`. The trusted host
+address also covers other traffic masqueraded to that address, so keep
+NodePorts inaccessible publicly and overwrite forwarding headers at the edge.
+
+The active HelmChartConfig is now managed through the `traefik-config` Argo
+Application in `k8s-infra`. Follow its current runbook for changes; do not copy
+this example into K3s's skipped custom file or reactivate that old management
+path. These ownership instructions supersede the original file-based activation
+steps below.
 
 `Local` requires Traefik to be ready on the node receiving Nginx traffic. This
 fits the current single-node cluster, but must be revisited before adding nodes.
@@ -112,10 +120,11 @@ These are future steps, not actions performed during preparation:
 1. Confirm the preview hostname and point its DNS A record to the VPS. Add an
    AAAA record only if IPv6 routing is configured and tested. Keep production
    DNS and the production Nginx virtual host unchanged.
-2. Review firewall access to NodePorts. Merge the shared Traefik example into
-   the existing K3s-managed `traefik-config.yaml` through its owning workflow.
-   Do not edit the generated Traefik Deployment or default `traefik.yaml`.
-   Verify the resulting Service policy and `web.forwardedHeaders.trustedIPs`.
+2. Review firewall access to NodePorts. Follow `k8s-infra`'s Argo handover
+   runbook if needed, then publish the shared values and manually sync the
+   `traefik-config` Application. Keep the old K3s custom file skipped. Do not
+   edit the generated Deployment or packaged `traefik.yaml`. Verify the Service
+   policy, actual connection source, and `web.forwardedHeaders.trustedIPs`.
 3. Commit/push the application changes to the watched Git revision, review the
    Argo diff, and manually sync the whole portfolio Application. This runs the
    migration hook and replaces the Pod with its init container and sidecar.
