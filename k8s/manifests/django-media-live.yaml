@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: django-media-live
+  namespace: portfolio
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  # Omit storageClassName to use the cluster's default StorageClass.
+  resources:
+    requests:
+      storage: 1Gi

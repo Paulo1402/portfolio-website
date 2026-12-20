@@ -56,8 +56,8 @@ spec:
       terminationGracePeriodSeconds: 60
       initContainers:
         - name: collectstatic
-          # Keep all three application image references identical.
-          image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
+          # Match the running Compose release, Django container, and migration Job.
+          image: ghcr.io/paulo1402/portfolio-website@sha256:f2908e63f7f5a44ab65f573c6978d943b7bc70d20cfd0c3961cac6b871731184
           command: [python, manage.py, collectstatic, --noinput]
           envFrom:
             - configMapRef:
@@ -79,7 +79,7 @@ spec:
       containers:
         - name: django
           # Match the migration Job and collectstatic init container image.
-          image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
+          image: ghcr.io/paulo1402/portfolio-website@sha256:f2908e63f7f5a44ab65f573c6978d943b7bc70d20cfd0c3961cac6b871731184
           ports:
             - name: http
               containerPort: 8000
@@ -173,7 +173,7 @@ spec:
       volumes:
         - name: media
           persistentVolumeClaim:
-            claimName: django-media
+            claimName: django-media-live
         - name: static
           emptyDir: {}
         - name: web-config
