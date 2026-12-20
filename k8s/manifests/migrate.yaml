@@ -22,7 +22,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          # Use the same published Git SHA tag as the Django Deployment.
+          # Match the Deployment and its collectstatic init container image.
           image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
           command: [python, manage.py, migrate, --noinput]
           envFrom:

@@ -1,0 +1,26 @@
+# Review copy only. Shared Traefik configuration belongs in k8s-infra.
+# Merge into the existing K3s-managed traefik-config.yaml; do not create a
+# competing HelmChartConfig or edit the generated HelmChart/Deployment.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  failurePolicy: reinstall
+  valuesContent: |-
+    service:
+      spec:
+        type: NodePort
+        # Preserve Docker Nginx's source address for forwarded-header trust.
+        # This single-node plan requires a local, ready Traefik Pod.
+        externalTrafficPolicy: Local
+    ports:
+      web:
+        nodePort: 30663
+        forwardedHeaders:
+          # Observed proxy_network subnet. Do not trust arbitrary Internet IPs.
+          trustedIPs:
+            - 172.19.0.0/16
+      websecure:
+        nodePort: 32010

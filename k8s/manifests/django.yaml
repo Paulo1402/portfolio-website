@@ -27,7 +27,7 @@ spec:
   ports:
     - name: http
       port: 8000
-      targetPort: http
+      targetPort: web
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -54,9 +54,31 @@ spec:
         kubernetes.io/os: linux
         kubernetes.io/arch: amd64
       terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: collectstatic
+          # Keep all three application image references identical.
+          image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
+          command: [python, manage.py, collectstatic, --noinput]
+          envFrom:
+            - configMapRef:
+                name: portfolio-config
+            - secretRef:
+                name: portfolio-postgres
+            - secretRef:
+                name: portfolio-django
+          volumeMounts:
+            - name: static
+              mountPath: /app/staticfiles
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
       containers:
         - name: django
-          # Use the same published Git SHA tag as the migration Job.
+          # Match the migration Job and collectstatic init container image.
           image: ghcr.io/paulo1402/portfolio-website:85894db64aebc0102e8061e5f10b27002df2a98a
           ports:
             - name: http
@@ -99,7 +121,63 @@ spec:
             limits:
               cpu: "1"
               memory: 512Mi
+        - name: web
+          image: nginx:1.30.9-alpine
+          command: [nginx, -g, "daemon off;"]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: web
+              containerPort: 8080
+          volumeMounts:
+            - name: web-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: static
+              mountPath: /srv/static
+              readOnly: true
+            - name: media
+              mountPath: /srv/media
+              readOnly: true
+            - name: web-tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /health/
+              port: web
+              httpHeaders:
+                - name: Host
+                  value: localhost
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /nginx-health
+              port: web
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
       volumes:
         - name: media
           persistentVolumeClaim:
             claimName: django-media
+        - name: static
+          emptyDir: {}
+        - name: web-config
+          configMap:
+            name: portfolio-web-config
+        - name: web-tmp
+          emptyDir: {}

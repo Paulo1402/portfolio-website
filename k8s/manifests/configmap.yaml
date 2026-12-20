@@ -8,8 +8,8 @@ metadata:
 data:
   DJANGO_ENV: production
   DJANGO_DEBUG: "false"
-  DJANGO_ALLOWED_HOSTS: paulobenatto.dev.br,www.paulobenatto.dev.br,localhost
-  DJANGO_CSRF_TRUSTED_ORIGINS: https://paulobenatto.dev.br,https://www.paulobenatto.dev.br
+  DJANGO_ALLOWED_HOSTS: preview.paulobenatto.dev.br,localhost
+  DJANGO_CSRF_TRUSTED_ORIGINS: https://preview.paulobenatto.dev.br
   DJANGO_LOG_LEVEL: INFO
   POSTGRES_HOST: postgres
   POSTGRES_PORT: "5432"
