@@ -156,3 +156,60 @@ deletion. These controls preserve resources during normal Argo CD operations;
 they are not backups and do not prevent manual namespace/PVC deletion or node
 loss. Review your StorageClass reclaim policy too. See the
 [StatefulSet storage documentation](https://kubernetes.io/docs/concepts/workloads/controllers/statefulset/).
+
+## Scheduled production backups
+
+[`portfolio-backup`](manifests/backup.yaml) is staged as a suspended CronJob.
+Its schedule is daily at 03:00 America/Sao_Paulo. A run dumps `portfolio_live`
+in PostgreSQL custom format, archives the read-only `django-media-live` claim,
+and saves a timestamped bundle to the dedicated `portfolio-backups` PVC.
+Each bundle has the same dump, media tar, and checksum files used by the
+[cutover restore](cutover.md#3-restore-and-verify-before-routing-public-traffic).
+The job publishes the archive after it passes a gzip integrity check. After
+a successful save it expires completed bundles that are at least 30 days old.
+
+The job takes an online database snapshot and checks media file checksums
+before and after capture. If media changes, the job fails and Kubernetes can
+retry it once. For a guaranteed matched database and media pair, freeze
+writers as described in the cutover runbook.
+
+The backup PVC requests 5 GiB from K3s `local-path`. It is backed by the same
+VPS disk as production, so a VPS or disk loss can take both the app data and
+its backups. Monitor host disk usage because the local-path storage request
+does not impose a filesystem quota. The backup volume binds when its first
+Job is scheduled.
+
+Before enabling the schedule, sync the suspended manifest. Once the
+CronJob exists, run one backup Job. The PVC stays Pending until that Job
+is scheduled, so the initial Argo CD sync can still be in progress when
+you start the Job.
+
+```bash
+backup_job="portfolio-backup-test-$(date -u +%Y%m%d%H%M%S)"
+kubectl --context k3s-vps -n portfolio create job "$backup_job" --from=cronjob/portfolio-backup
+kubectl --context k3s-vps -n portfolio wait --for=condition=complete "job/$backup_job" --timeout=30m
+kubectl --context k3s-vps -n portfolio logs "job/$backup_job" -c backup
+```
+
+The Job log prints the bundle name under `/backups/portfolio-live/`. To
+locate the directory on the VPS, look up the bound volume and its host
+directory:
+
+```bash
+backup_pv=$(kubectl --context k3s-vps -n portfolio get pvc portfolio-backups \
+  -o jsonpath='{.spec.volumeName}')
+kubectl --context k3s-vps get pv "$backup_pv" \
+  -o jsonpath='{.spec.hostPath.path}{.spec.local.path}{"\n"}'
+```
+
+Copy the bundle from the `portfolio-live/` subdirectory of that host
+directory to a private restore workspace. Unpack it, verify `SHA256SUMS`,
+and restore into an isolated PostgreSQL instance and a fresh media directory.
+Compare restored file hashes to `media-files.sha256` and verify representative
+Django records and uploads. After the test passes, set `suspend: false` in Git
+and sync the reviewed change.
+
+Monitor the last successful Job and archive timestamp. If no bundle arrives
+for a full schedule interval, inspect the Job logs. The VPS `backup-db.sh`
+cron job covers the legacy Compose database. Keep its existing backups for the
+rollback window.
