@@ -1,6 +1,6 @@
 # Review copy only. Shared Traefik configuration belongs in k8s-infra.
-# Merge into the existing K3s-managed traefik-config.yaml; do not create a
-# competing HelmChartConfig or edit the generated HelmChart/Deployment.
+# Update the HelmChartConfig through the traefik-config Argo Application.
+# Keep the old K3s custom file skipped; do not edit generated chart resources.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -12,15 +12,16 @@ spec:
     service:
       spec:
         type: NodePort
-        # Preserve Docker Nginx's source address for forwarded-header trust.
+        # Avoid kube-proxy SNAT; Docker may still masquerade bridged traffic.
         # This single-node plan requires a local, ready Traefik Pod.
         externalTrafficPolicy: Local
     ports:
       web:
         nodePort: 30663
         forwardedHeaders:
-          # Observed proxy_network subnet. Do not trust arbitrary Internet IPs.
+          # Proxy subnet plus the verified Docker-to-CNI masquerade address.
           trustedIPs:
             - 172.19.0.0/16
+            - 10.42.0.1/32
       websecure:
         nodePort: 32010
