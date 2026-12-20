@@ -137,6 +137,9 @@ inspect Pod/PVC events and check storage provisioning and resource capacity.
 
 ## Data and the production cutover
 
+Use the [production cutover runbook](cutover.md) to rehearse the restore and
+media copy, switch traffic, and choose a rollback path.
+
 The first database is **empty**; this setup does not copy the VPS database or
 existing media. Before a cutover, arrange a tested PostgreSQL backup/restore,
 copy uploads, configure scheduled off-cluster backups, and configure domain,
