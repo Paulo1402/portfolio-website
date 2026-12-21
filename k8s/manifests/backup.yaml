@@ -24,8 +24,7 @@ metadata:
 spec:
   schedule: "0 3 * * *"
   timeZone: America/Sao_Paulo
-  # Enable after testing a one-off backup and isolated restore.
-  suspend: true
+  suspend: false
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 1800
   successfulJobsHistoryLimit: 3

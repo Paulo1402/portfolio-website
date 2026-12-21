@@ -159,8 +159,8 @@ loss. Review your StorageClass reclaim policy too. See the
 
 ## Scheduled production backups
 
-[`portfolio-backup`](manifests/backup.yaml) is staged as a suspended CronJob.
-Its schedule is daily at 03:00 America/Sao_Paulo. A run dumps `portfolio_live`
+[`portfolio-backup`](manifests/backup.yaml) runs daily at 03:00
+America/Sao_Paulo after the schedule change is synced. A run dumps `portfolio_live`
 in PostgreSQL custom format, archives the read-only `django-media-live` claim,
 and saves a timestamped bundle to the dedicated `portfolio-backups` PVC.
 Each bundle has the same dump, media tar, and checksum files used by the
@@ -179,10 +179,10 @@ its backups. Monitor host disk usage because the local-path storage request
 does not impose a filesystem quota. The backup volume binds when its first
 Job is scheduled.
 
-Before enabling the schedule, sync the suspended manifest. Once the
-CronJob exists, run one backup Job. The PVC stays Pending until that Job
-is scheduled, so the initial Argo CD sync can still be in progress when
-you start the Job.
+To verify the backup manually, create a Job from the CronJob between scheduled
+runs. During initial setup the PVC stays Pending until the first Job is
+scheduled, so the initial Argo CD sync can still be in progress when you start
+that Job.
 
 ```bash
 backup_job="portfolio-backup-test-$(date -u +%Y%m%d%H%M%S)"
@@ -206,8 +206,7 @@ Copy the bundle from the `portfolio-live/` subdirectory of that host
 directory to a private restore workspace. Unpack it, verify `SHA256SUMS`,
 and restore into an isolated PostgreSQL instance and a fresh media directory.
 Compare restored file hashes to `media-files.sha256` and verify representative
-Django records and uploads. After the test passes, set `suspend: false` in Git
-and sync the reviewed change.
+Django records and uploads.
 
 Monitor the last successful Job and archive timestamp. If no bundle arrives
 for a full schedule interval, inspect the Job logs. The VPS `backup-db.sh`
